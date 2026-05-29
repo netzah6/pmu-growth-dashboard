@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client Growth Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f7fa; --panel:#ffffff; --panel2:#eef2f7; --line:#e2e8f0;
+    --text:#1f2937; --muted:#64748b;
+    --teal:#15B7AE; --teal-dk:#0e8f88; --navy:#3A5A8C; --navy-dk:#2f4a74;
+    --accent:var(--teal); --accent2:var(--teal-dk); --warn:#d97706; --bad:#e11d48;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:8px 24px;background:#fff;border-bottom:3px solid var(--teal);display:flex;align-items:center;gap:20px;flex-wrap:wrap;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{height:60px;width:auto;display:block;flex:none}
+  .brand-text{border-left:2px solid var(--line);padding-left:14px;margin-left:4px}
+  header h1{margin:0;font-size:17px;font-weight:700;color:var(--navy)}
+  .brand-text{display:flex;flex-direction:column;gap:1px}
+  .brand-name{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--teal-dk)}
+  .actions{display:flex;gap:6px;margin-left:auto;flex-wrap:nowrap;align-items:center;justify-content:flex-end}
+  .actions-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-right:2px;white-space:nowrap}
+  .action-chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600;color:var(--navy);white-space:nowrap}
+  .layout{display:flex;height:calc(100vh - 79px)}
+  .sidebar{width:300px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--panel)}
+  .search{padding:12px 12px 8px}
+  .search input{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--text);font-size:13px}
+  .sortbar{display:flex;gap:6px;padding:0 12px 8px}
+  .sortbar button{flex:1;font-size:11px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer}
+  .sortbar button.active{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+  .list{overflow-y:auto;flex:1}
+  .item{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .item:hover{background:var(--panel2)}
+  .item.active{background:#e6f7f5;box-shadow:inset 3px 0 0 var(--teal)}
+  .item .nm{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .meta{font-size:11px;color:var(--muted)}
+  .item .grow{font-size:12px;font-weight:700;white-space:nowrap}
+  .up{color:var(--teal-dk)} .down{color:var(--bad)} .flat{color:var(--muted)}
+  main{flex:1;overflow-y:auto;padding:24px}
+  .title-row{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+  .title-row h2{margin:0;font-size:22px;color:var(--navy)}
+  .badges{display:flex;gap:8px;flex-wrap:wrap}
+  .badge{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .badge.good{color:var(--teal-dk);border-color:#a7e3df;background:#e6f7f5}
+  .badge.bad{color:var(--bad);border-color:#f5c2cf;background:#fde8ee}
+  .statgrid{display:flex;gap:36px;margin:18px 0 4px;flex-wrap:wrap}
+  .stat{flex:1;min-width:160px}
+  .stat .l{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+  .stat .v{font-size:28px;font-weight:800;color:var(--navy);line-height:1.15;margin-top:2px}
+  .stat .sub{font-size:12px;margin-top:2px}
+  .charts{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .card h3{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.04em}
+  .card.wide{grid-column:1/-1}
+  .empty{color:var(--muted);text-align:center;margin-top:80px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase}
+  .delta{font-size:11px;font-weight:600}
+  /* comparison matrix */
+  .matrix-wrap{overflow-x:auto}
+  table.matrix{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}
+  table.matrix th,table.matrix td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:center;white-space:nowrap}
+  table.matrix thead th{position:sticky;top:0;background:var(--navy);color:#fff;font-size:11px;z-index:2}
+  table.matrix thead th .dt{display:block;color:#fff;font-weight:600;font-size:12px}
+  table.matrix .rowhead{position:sticky;left:0;background:var(--panel);text-align:left;font-weight:600;color:var(--text);z-index:1;min-width:150px}
+  table.matrix thead th.rowhead{z-index:3;background:var(--navy-dk)}
+  table.matrix tr.sep td{background:var(--panel2);color:var(--navy);text-transform:uppercase;letter-spacing:.05em;font-size:10px;text-align:left;font-weight:700;padding:5px 10px}
+  table.matrix td.num{font-variant-numeric:tabular-nums;color:var(--text)}
+  td .arw{font-size:10px;margin-left:3px}
+  td.good{background:rgba(21,183,174,.14);color:var(--teal-dk)}
+  td.bad{background:rgba(225,29,72,.10);color:var(--bad)}
+  td.neutral{color:var(--muted)}
+  td.changed{box-shadow:inset 3px 0 0 currentColor}
+  canvas{max-height:260px}
+  .footnote{color:var(--muted);font-size:11px;margin-top:18px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img class="logo" src="logo.png" alt="PMU Bookings On Demand">
+    <div class="brand-text">
+      <h1>Client Growth Dashboard</h1>
+    </div>
+  </div>
+  <div class="actions">
+    <span class="actions-label">Action ideas</span>
+    <span class="action-chip">GMB ⭐</span>
+    <span class="action-chip">Check In 🤝</span>
+    <span class="action-chip">Strategy call 🧠</span>
+    <span class="action-chip">Fantastic Path 🎉</span>
+    <span class="action-chip">Text Blast 💬</span>
+    <span class="action-chip">Roleplay 📢</span>
+    <span class="action-chip">Give a Call 📞</span>
+    <span class="action-chip">Increase Budget 💰</span>
+    <span class="action-chip">No Action 🚫</span>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="search"><input id="search" placeholder="Search clients…" autocomplete="off"></div>
+    <div class="sortbar">
+      <button data-sort="name" class="active">A–Z</button>
+      <button data-sort="leads">Leads</button>
+      <button data-sort="growth">Growth</button>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main id="main"><div class="empty">Select a client to see their growth.</div></main>
+</div>
+<script>
+let DATA = [];
+const SHEET_ID = "176PfO14yB7bBGUlDHOqm3qTYYMC9UaqadT_DSlXhX4g";
+const TAB = "Add Data - Tracking";
+const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(TAB)}`;
+
+const HEADERS = new Set(["name","client name",""]);
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+function pnum(s){ s=(s||"").trim(); if(s==="") return null; let f=parseFloat(s); if(Number.isNaN(f)){ const c=s.replace(/[^0-9.]/g,""); if(c===""||c===".") return null; f=parseFloat(c); if(Number.isNaN(f)) return null; } return f===Math.round(f)?Math.round(f):Math.round(f*100)/100; }
+function ppct(s){ s=(s||"").trim(); if(s==="") return null; if(s.includes("%")){ const v=parseFloat(s.replace(/%/g,"")); return Number.isNaN(v)?null:Math.round(v*100)/100; } let v=parseFloat(s); if(Number.isNaN(v)) return null; if(v<=1.5) v*=100; return Math.round(v*100)/100; }
+function dlabel(s){ s=(s||"").trim(); if(s==="") return ""; if(ISO.test(s)){ const p=s.split("-"); return `${p[2]}/${p[1]}/${p[0]}`; } return s; }
+function gvizGrid(obj){ const rows=(obj.table&&obj.table.rows)||[]; const grid=[]; for(const r of rows){ const cells=r.c||[]; const out=[]; for(let i=0;i<21;i++){ const c=cells[i]; if(c==null||(c.v==null&&c.f==null)) out.push(""); else out.push(String(c.f!=null?c.f:c.v)); } grid.push(out); } return grid; }
+function parseGrid(grid){ const clients={}, order=[]; for(const row of grid){ if(row.length<9) continue; let name=(row[1]||"").trim(); if(HEADERS.has(name.toLowerCase())) continue; name=name.replace(/\s+/g," "); let leads=pnum(row[8]); if(leads!=null) leads=Math.round(leads); const dateRaw=(row[2]||"").trim(); if(leads==null&&dateRaw==="") continue; const g=i=>(row.length>i?(row[i]||"").trim():""); const sess=pnum(row[6]); const td=pnum(g(10)); const rec={ dateLabel:dlabel(dateRaw), iso:ISO.test((row[2]||"").trim())?(row[2]||"").trim():null, leads, bookingPct:ppct(row[9]), sessions:sess!=null?Math.round(sess):null, totalDeclining:td!=null?Math.round(td):null, decliningPct:ppct(g(11)), happy:g(3), lastStrategy:dlabel(g(4)), deposits:g(5), channel:g(7), dashboardOrg:g(12), call2x:g(13), call24h:g(14), fiveToSeven:g(15), follow3x:g(16), priceAsked:g(17), followScript:g(18), action:g(19) }; if(!(name in clients)){ clients[name]=[]; order.push(name); } clients[name].push(rec); } order.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase())); return order.map(n=>({name:n,timeline:clients[n]})); }
+async function loadData(){ const res=await fetch(GVIZ_URL+"&_="+Date.now(),{cache:"no-store"}); if(!res.ok) throw new Error("HTTP "+res.status); const txt=await res.text(); const a=txt.indexOf("("), b=txt.lastIndexOf(")"); const obj=JSON.parse(txt.slice(a+1,b)); if(obj.status&&obj.status!=="ok") throw new Error("Sheet query failed: "+JSON.stringify(obj.errors||obj.status)); return parseGrid(gvizGrid(obj)); }
+
+const fmt = n => (n==null||Number.isNaN(n)) ? "–" : n.toLocaleString();
+const pct = n => (n==null||Number.isNaN(n)) ? "–" : n.toFixed(2)+"%";
+const sign = n => n>0 ? "+"+fmt(n) : fmt(n);
+const signp = n => (n>0?"+":"")+n.toFixed(2)+"%";
+const cls = n => n==null?"flat":n>0?"up":n<0?"down":"flat";
+
+// Reports are kept in sheet row order (true report sequence).
+function lastNonNull(t,k){ for(let i=t.length-1;i>=0;i--) if(t[i][k]!=null) return t[i][k]; return null; }
+function firstNonNull(t,k){ for(let i=0;i<t.length;i++) if(t[i][k]!=null) return t[i][k]; return null; }
+
+function summarize(c){
+  const t=c.timeline;
+  const lf=firstNonNull(t,"leads"), ll=lastNonNull(t,"leads");
+  const gAbs=(lf!=null&&ll!=null)?ll-lf:null;
+  const gPct=(lf)?((ll-lf)/lf*100):null;
+  const lastRec=t[t.length-1];
+  return {
+    reports:t.length, leadsFirst:lf, leadsLast:ll, growthAbs:gAbs, growthPct:gPct,
+    bookingPct:lastNonNull(t,"bookingPct"), sessions:lastNonNull(t,"sessions"),
+    happy:lastRec.happy, deposits:lastRec.deposits, channel:lastRec.channel,
+    from:t[0].dateLabel, to:lastRec.dateLabel,
+  };
+}
+let sortKey="name", query="", selected=null, charts=[];
+
+function sortedClients(){
+  let arr=DATA.filter(c=>c.name.toLowerCase().includes(query.toLowerCase()));
+  if(sortKey==="name") arr.sort((a,b)=>a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  if(sortKey==="leads") arr.sort((a,b)=>(b.s.leadsLast||0)-(a.s.leadsLast||0));
+  if(sortKey==="growth") arr.sort((a,b)=>(b.s.growthPct??-1e9)-(a.s.growthPct??-1e9));
+  return arr;
+}
+function growthStr(g){return g==null?"–":(g>0?"+":"")+g.toFixed(0)+"%"}
+
+function renderList(){
+  const el=document.getElementById("list");
+  el.innerHTML=sortedClients().map(c=>`
+    <div class="item ${selected===c.name?'active':''}" data-name="${encodeURIComponent(c.name)}">
+      <div style="min-width:0">
+        <div class="nm">${c.name}</div>
+        <div class="meta">${fmt(c.s.leadsLast)} leads · ${c.s.reports} report${c.s.reports>1?'s':''}</div>
+      </div>
+      <div class="grow ${cls(c.s.growthPct)}">${growthStr(c.s.growthPct)}</div>
+    </div>`).join("");
+  el.querySelectorAll(".item").forEach(it=>it.onclick=()=>select(decodeURIComponent(it.dataset.name)));
+}
+
+function mkChart(id,labels,data,color,fill,isPct){
+  const ctx=document.getElementById(id); if(!ctx)return;
+  charts.push(new Chart(ctx,{type:"line",data:{labels,datasets:[{data,borderColor:color,backgroundColor:fill,fill:true,tension:.25,pointRadius:3,spanGaps:true}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>isPct?c.parsed.y.toFixed(2)+"%":fmt(c.parsed.y)}}},
+      scales:{x:{ticks:{color:"#64748b",maxRotation:0,autoSkip:true,maxTicksLimit:8},grid:{color:"#eef2f7"}},
+              y:{ticks:{color:"#64748b",callback:v=>isPct?v+"%":v},grid:{color:"#eef2f7"},beginAtZero:true}}}}));
+}
+
+function deltaCell(cur,prev,isPct){
+  if(cur==null||prev==null) return `<td></td>`;
+  const d=cur-prev;
+  const txt=isPct?signp(d):sign(d);
+  return `<td class="delta ${cls(d)}">${d===0?"0":txt}</td>`;
+}
+
+const YES=/^(yes|chill)/i, NEG=/^(not|no\b|no record|no data|no\s)/i;
+function flagClass(v,good){
+  if(!v) return "neutral";
+  if(good.test(v)) return "good";
+  if(NEG.test(v)) return "bad";
+  return "neutral";
+}
+const METRICS=[
+  {key:"leads",label:"Total Leads",type:"num",goodUp:true},
+  {key:"bookingPct",label:"Booking %",type:"pct",goodUp:true},
+  {key:"sessions",label:"Sessions Booked",type:"num",goodUp:true},
+  {key:"decliningPct",label:"Declining %",type:"pct",goodUp:false},
+  {sep:"Behaviours & process"},
+  {key:"happy",label:"Happy?",type:"flag",good:/^(yes|chill)/i},
+  {key:"deposits",label:"Deposits?",type:"flag",good:/^yes/i},
+  {key:"dashboardOrg",label:"Dashboard Organised",type:"flag",good:/^yes/i},
+  {key:"call2x",label:"Called 2x in a Row",type:"flag",good:/^yes/i},
+  {key:"call24h",label:"Called within 24h",type:"flag",good:/^yes/i},
+  {key:"fiveToSeven",label:"Called 5–7 PM",type:"flag",good:/^yes/i},
+  {key:"follow3x",label:"3x Follow-ups",type:"flag",good:/^yes/i},
+  {key:"priceAsked",label:"Price Discussed",type:"flag",good:/^yes/i},
+  {key:"followScript",label:"Follows Script",type:"flag",good:/^yes/i},
+  {sep:"Context"},
+  {key:"channel",label:"Call or Chat",type:"text"},
+  {key:"lastStrategy",label:"Last Strategy",type:"text"},
+  {key:"action",label:"Action",type:"text"},
+];
+
+function prevVal(t,i,key){ for(let j=i-1;j>=0;j--){const v=t[j][key]; if(v!=null&&v!=="") return v;} return null; }
+
+function matrixCell(t,i,m){
+  const p=t[i], v=p[m.key];
+  if(m.type==="num"||m.type==="pct"){
+    if(v==null) return `<td class="num neutral">–</td>`;
+    const pv=prevVal(t,i,m.key);
+    let arw="";
+    if(pv!=null){const d=v-pv; if(d!==0){const up=d>0; const goodDir=m.goodUp?up:!up; arw=`<span class="arw ${goodDir?'up':'down'}">${up?'▲':'▼'}${m.type==='pct'?Math.abs(d).toFixed(2):fmt(Math.abs(d))}</span>`;}}
+    return `<td class="num">${m.type==="pct"?pct(v):fmt(v)}${arw}</td>`;
+  }
+  if(m.type==="flag"){
+    const c=flagClass(v,m.good);
+    const pv=prevVal(t,i,m.key);
+    const changed=(pv!=null&&v&&flagClass(pv,m.good)!==c&&c!=="neutral");
+    const arw=changed?`<span class="arw">${c==="good"?'▲':'▼'}</span>`:"";
+    return `<td class="${c}${changed?' changed':''}">${v||'–'}${arw}</td>`;
+  }
+  return `<td class="neutral" style="color:var(--text)">${v||'–'}</td>`;
+}
+
+function buildMatrix(t){
+  const head=`<th class="rowhead">Metric</th>`+t.map((p,i)=>`<th>#${i+1}<span class="dt">${p.dateLabel||'—'}</span></th>`).join("");
+  const body=METRICS.map(m=>{
+    if(m.sep) return `<tr class="sep"><td colspan="${t.length+1}">${m.sep}</td></tr>`;
+    return `<tr><td class="rowhead">${m.label}</td>${t.map((p,i)=>matrixCell(t,i,m)).join("")}</tr>`;
+  }).join("");
+  return `<div class="matrix-wrap"><table class="matrix"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function select(name){
+  selected=name; renderList();
+  const c=DATA.find(x=>x.name===name); if(!c)return;
+  charts.forEach(ch=>ch.destroy()); charts=[];
+  const t=c.timeline, labels=t.map(p=>p.dateLabel||"—"), s=c.s;
+  const dep=(s.deposits||"").toUpperCase().includes("YES");
+  const happyGood=/yes|chill/i.test(s.happy||"");
+  const last=t[t.length-1], prev=t.length>1?t[t.length-2]:null;
+  const dLeads=(prev&&last.leads!=null&&prev.leads!=null)?last.leads-prev.leads:null;
+  const dBook=(prev&&last.bookingPct!=null&&prev.bookingPct!=null)?last.bookingPct-prev.bookingPct:null;
+  const dSess=(prev&&last.sessions!=null&&prev.sessions!=null)?last.sessions-prev.sessions:null;
+  const declLast=lastNonNull(t,"decliningPct");
+  const dDecl=(prev&&last.decliningPct!=null&&prev.decliningPct!=null)?last.decliningPct-prev.decliningPct:null;
+
+  document.getElementById("main").innerHTML=`
+    <div class="title-row">
+      <h2>${c.name}</h2>
+      <div class="badges">
+        <span class="badge ${happyGood?'good':'bad'}">Happy: ${s.happy||'–'}</span>
+        <span class="badge ${dep?'good':'bad'}">Deposits: ${s.deposits||'–'}</span>
+        <span class="badge">Channel: ${s.channel||'–'}</span>
+        <span class="badge">${s.reports} reports · ${s.from||'?'} &rarr; ${s.to||'?'}</span>
+      </div>
+    </div>
+    <div class="charts">
+      <div class="card"><h3>Total Leads over time</h3><canvas id="cLeads"></canvas></div>
+      <div class="card"><h3>Booking rate %</h3><canvas id="cBook"></canvas></div>
+      <div class="card"><h3>Sessions booked</h3><canvas id="cSess"></canvas></div>
+      <div class="card wide"><h3>Date-by-date comparison &mdash; read left&rarr;right to compare each date to the one before</h3>
+        ${buildMatrix(t)}
+      </div>
+    </div>
+    <div class="footnote">Each column is one report date, in the order logged in the &ldquo;Add Data &ndash; Tracking&rdquo; tab. Green = on track, red = off track. A left bar (with &#9650;/&#9660;) flags a date where a behaviour changed from the previous report &mdash; e.g. a green&rarr;red flip on &ldquo;Dashboard Organised&rdquo; is exactly where they stopped doing it. Number cells show the change vs the previous date.</div>`;
+  mkChart("cLeads",labels,t.map(p=>p.leads),"#3A5A8C","rgba(58,90,140,.12)",false);
+  mkChart("cBook",labels,t.map(p=>p.bookingPct),"#15B7AE","rgba(21,183,174,.14)",true);
+  mkChart("cSess",labels,t.map(p=>p.sessions),"#5b7fb0","rgba(91,127,176,.12)",false);
+}
+
+document.getElementById("search").oninput=e=>{query=e.target.value;renderList()};
+document.querySelectorAll(".sortbar button").forEach(b=>b.onclick=()=>{
+  sortKey=b.dataset.sort;
+  document.querySelectorAll(".sortbar button").forEach(x=>x.classList.toggle("active",x===b));
+  renderList();
+});
+async function init(){
+  const main=document.getElementById("main");
+  main.innerHTML='<div class="empty" style="padding:48px">Loading live data from Google Sheets…</div>';
+  try{
+    DATA=await loadData();
+    DATA.forEach(c=>c.s=summarize(c));
+    renderList();
+    const first=sortedClients()[0];
+    if(first) select(first.name);
+    else main.innerHTML='<div class="empty" style="padding:48px">No client data found in the sheet.</div>';
+  }catch(e){
+    console.error(e);
+    main.innerHTML='<div style="padding:48px;color:var(--bad)">Couldn’t load live data from the Google Sheet.<br><small>'+String(e)+'</small><br><br>Make sure the sheet is shared “Anyone with the link → Viewer”.</div>';
+  }
+}
+init();
+</script>
+</body>
+</html>
